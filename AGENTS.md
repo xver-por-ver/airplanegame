@@ -6,9 +6,9 @@
 ## Build, Test, and Development Commands
 Install dependencies with `npm install`.
 
-- `npm run dev:watch` rebuilds on change for local development.
-- `npm run dev:build` creates a one-off development bundle in `public/js/app.js`.
-- `npm run pro:build` creates the production bundle and HTML output in `public/`.
+- `npm run game:devwatch` rebuilds on change for local development.
+- `npm run game:devbuild` creates a one-off development bundle in `public/js/app.js`.
+- `npm run game:probuild` creates the production bundle and HTML output in `public/`.
 - `npm test` runs the Jest suite in `jsdom`.
 - `npm run test:coverage` collects coverage for `src/**`, excluding `*Interface.ts`.
 - `npm run lint` checks `src/**` with ESLint.
