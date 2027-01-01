@@ -6,6 +6,7 @@ import {
   test,
   jest,
 } from '@jest/globals';
+import { FrameProgression } from '../../../../../src/FrameProgression';
 import { PlayerControlsDom } from '../../../../../src/IO/Infrastructure/Dom/PlayerControlsDom';
 import { EventBus } from '../../../../../src/IO/Infrastructure/EventBus';
 import { GameEvents } from '../../../../../src/IO/Domain/GameEventsInterface';
@@ -42,7 +43,9 @@ describe('PlayerControlsDom', () => {
       defeated: jest.fn(() => false),
     };
     events = new EventBus<GameEvents>();
-    lifecycle = new GameLifecycle(events);
+    lifecycle = new GameLifecycle(events, new FrameProgression(), {
+      now: () => 0,
+    });
 
     startBtn = document.createElement('div');
     startBtn.id = 'gameStartButton';

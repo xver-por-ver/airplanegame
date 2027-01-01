@@ -10,6 +10,7 @@ import { EventBusInterface } from './IO/Domain/EventBusInterface';
 import { GameEvents } from './IO/Domain/GameEventsInterface';
 import { GameLifecycle } from './IO/Infrastructure/GameLifecycle';
 import { WindowAvailabilityDom } from './IO/Infrastructure/Dom/WindowAvailabilityDom';
+import { PerformanceTimeSourceDom } from './IO/Infrastructure/Dom/PerformanceTimeSourceDom';
 import { FrameProgression } from './FrameProgression';
 
 export default class Game {
@@ -24,11 +25,12 @@ export default class Game {
 
   constructor() {
     this.events = new EventBus<GameEvents>();
-    this.lifecycle = new GameLifecycle(this.events);
+    this.lifecycle = new GameLifecycle(
+      this.events,
+      this.frameProgression,
+      new PerformanceTimeSourceDom(),
+    );
     this.events.on('game.startRequested', () => this.startGame());
-    this.events.on('game.resumed', () => {
-      this.frameProgression.resume(performance.now());
-    });
     this.player = new PlayerDom();
     this.enemy = new EnemyDom();
 
