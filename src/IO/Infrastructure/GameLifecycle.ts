@@ -45,8 +45,13 @@ export class GameLifecycle {
   }
 
   public markDefeated(): void {
+    if (this.gameDefeated) {
+      return;
+    }
+
     this.gameDefeated = true;
     this.gameRunning = false;
+    this.events.emit('game.defeated', undefined);
   }
 
   private updateLifecycle(starting: boolean = false): void {

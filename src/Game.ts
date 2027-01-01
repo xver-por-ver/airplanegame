@@ -20,7 +20,6 @@ export default class Game {
   private readonly menu: MenuDom;
   private readonly events: EventBusInterface<GameEvents>;
   private readonly lifecycle: GameLifecycle;
-  private gameDefeated: boolean = false;
   private lastAnimateCallTimestamp: number = 0;
   private resetFrameTiming: boolean = false;
 
@@ -43,7 +42,12 @@ export default class Game {
       new HitDom(this.player, this.enemy),
     );
 
-    new PlayerControlsDom(this.screen, this.player, this.events);
+    new PlayerControlsDom(
+      this.screen,
+      this.player,
+      this.events,
+      this.lifecycle,
+    );
 
     this.requestAnimation();
   }
@@ -79,7 +83,7 @@ export default class Game {
   }
 
   private startGame(): void {
-    if (this.gameDefeated || this.player.defeated()) {
+    if (this.player.defeated()) {
       return;
     }
 
@@ -87,10 +91,8 @@ export default class Game {
   }
 
   private updateDefeatedState(): void {
-    if (!this.gameDefeated && this.player.defeated()) {
-      this.gameDefeated = true;
+    if (this.player.defeated()) {
       this.lifecycle.markDefeated();
-      this.events.emit('game.defeated', undefined);
     }
   }
 

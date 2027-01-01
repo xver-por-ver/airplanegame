@@ -2,29 +2,18 @@ import { PlayerDom } from '../../Player/Infrastructure/Dom/PlayerDom';
 import { EventBusInterface } from '../Domain/EventBusInterface';
 import { GameEvents } from '../Domain/GameEventsInterface';
 import { PlayerControlsInterface } from '../Domain/PlayerControlsInterface';
+import { GameLifecycle } from './GameLifecycle';
 
 export class PlayerControlPolicy implements PlayerControlsInterface {
-  private gameCanRun: boolean = false;
   private userRequestedPause: boolean = false;
 
   constructor(
     private readonly player: PlayerDom,
     private readonly events: EventBusInterface<GameEvents>,
+    private readonly lifecycle: GameLifecycle,
     private readonly canvasWidth: number,
     private readonly canvasHeight: number,
   ) {
-    this.events.on('game.started', () => {
-      this.gameCanRun = true;
-    });
-    this.events.on('game.paused', () => {
-      this.gameCanRun = false;
-    });
-    this.events.on('game.resumed', () => {
-      this.gameCanRun = true;
-    });
-    this.events.on('game.defeated', () => {
-      this.gameCanRun = false;
-    });
     this.player.fly(
       this.canvasWidth,
       Math.round(this.canvasHeight / 2),
@@ -57,6 +46,6 @@ export class PlayerControlPolicy implements PlayerControlsInterface {
   }
 
   public animateScreen(): boolean {
-    return this.gameCanRun;
+    return this.lifecycle.isRunning();
   }
 }

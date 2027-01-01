@@ -9,6 +9,7 @@ import {
 import { PlayerControlsDom } from '../../../../../src/IO/Infrastructure/Dom/PlayerControlsDom';
 import { EventBus } from '../../../../../src/IO/Infrastructure/EventBus';
 import { GameEvents } from '../../../../../src/IO/Domain/GameEventsInterface';
+import { GameLifecycle } from '../../../../../src/IO/Infrastructure/GameLifecycle';
 import { resetDocument } from '../../../../DomDocumentInit';
 
 describe('PlayerControlsDom', () => {
@@ -16,6 +17,7 @@ describe('PlayerControlsDom', () => {
   let screen: any;
   let player: any;
   let events: EventBus<GameEvents>;
+  let lifecycle: GameLifecycle;
   let startBtn: HTMLElement;
   let helpButton: HTMLElement;
 
@@ -40,13 +42,14 @@ describe('PlayerControlsDom', () => {
       defeated: jest.fn(() => false),
     };
     events = new EventBus<GameEvents>();
+    lifecycle = new GameLifecycle(events);
 
     startBtn = document.createElement('div');
     startBtn.id = 'gameStartButton';
     document.body.appendChild(startBtn);
     helpButton = document.getElementById('helpButton') as HTMLElement;
 
-    new PlayerControlsDom(screen, player, events);
+    new PlayerControlsDom(screen, player, events, lifecycle);
   });
 
   afterEach(() => {
@@ -71,10 +74,10 @@ describe('PlayerControlsDom', () => {
       toJSON: () => {},
     })) as unknown as () => DOMRect;
 
-    new PlayerControlsDom(screen, player, events);
+    new PlayerControlsDom(screen, player, events, lifecycle);
     expect(player.fly).toHaveBeenLastCalledWith(1024, 329, 658);
 
-    events.emit('game.started', undefined);
+    lifecycle.start();
     canvas.dispatchEvent(
       new MouseEvent('mousemove', { bubbles: true, clientY: 52 }),
     );
@@ -94,9 +97,9 @@ describe('PlayerControlsDom', () => {
       toJSON: () => {},
     } as DOMRect;
     canvas.getBoundingClientRect = jest.fn(() => rect);
-    new PlayerControlsDom(screen, player, events);
+    new PlayerControlsDom(screen, player, events, lifecycle);
 
-    events.emit('game.started', undefined);
+    lifecycle.start();
     rect = {
       width: 400,
       height: 200,
@@ -143,17 +146,20 @@ describe('PlayerControlsDom', () => {
   });
 
   test('mousedown elsewhere fires only while lifecycle allows gameplay', () => {
-    events.emit('game.started', undefined);
+    lifecycle.start();
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(player.fire).toHaveBeenCalledTimes(1);
 
-    events.emit('game.paused', { blockers: ['window-blur'] });
+    events.emit('window.availabilityChanged', {
+      focused: false,
+      meetsMinimumResolution: true,
+    });
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(player.fire).toHaveBeenCalledTimes(1);
   });
 
   test('Shift fires and mouse movement steers only while gameplay can run', () => {
-    events.emit('game.started', undefined);
+    lifecycle.start();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
     canvas.dispatchEvent(
       new MouseEvent('mousemove', { bubbles: true, clientY: 52 }),
@@ -162,7 +168,7 @@ describe('PlayerControlsDom', () => {
     expect(player.fire).toHaveBeenCalledTimes(1);
     expect(player.fly).toHaveBeenLastCalledWith(1024, 184, 658);
 
-    events.emit('game.paused', { blockers: ['user-pause'] });
+    events.emit('game.userPauseChanged', { paused: true });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
     expect(player.fire).toHaveBeenCalledTimes(1);
   });

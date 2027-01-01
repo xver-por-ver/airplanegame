@@ -21,13 +21,35 @@ describe('GameLifecycle', () => {
     expect(transitions).toEqual(['started', 'paused', 'resumed']);
   });
 
+  test('publishes defeat once and ignores later lifecycle changes', () => {
+    const events = new EventBus<GameEvents>();
+    const lifecycle = new GameLifecycle(events);
+    const transitions: string[] = [];
+    events.on('game.started', () => transitions.push('started'));
+    events.on('game.paused', () => transitions.push('paused'));
+    events.on('game.resumed', () => transitions.push('resumed'));
+    events.on('game.defeated', () => transitions.push('defeated'));
+
+    lifecycle.start();
+    lifecycle.markDefeated();
+    lifecycle.markDefeated();
+    events.emit('game.userPauseChanged', { paused: true });
+    events.emit('window.availabilityChanged', {
+      focused: false,
+      meetsMinimumResolution: false,
+    });
+    events.emit('gameplay.holdChanged', { active: true, reason: 'base-hit' });
+    lifecycle.start();
+
+    expect(transitions).toEqual(['started', 'defeated']);
+    expect(lifecycle.isRunning()).toBe(false);
+  });
+
   test('publishes updated blockers while already paused', () => {
     const events = new EventBus<GameEvents>();
     const lifecycle = new GameLifecycle(events);
     const pauses: string[][] = [];
-    events.on('game.paused', ({ blockers }) =>
-      pauses.push(blockers),
-    );
+    events.on('game.paused', ({ blockers }) => pauses.push(blockers));
 
     lifecycle.start();
     events.emit('gameplay.holdChanged', { active: true, reason: 'base-hit' });
