@@ -6,6 +6,30 @@ export type MenuView =
 
 type ViewListener = (view: MenuView) => void;
 
+type MenuPresentationState = {
+  readonly gameStarted: boolean;
+  readonly menuPausedOpen: boolean;
+  readonly resolutionWarningOpen: boolean;
+  readonly gameDefeated: boolean;
+  readonly gameOverDisplayed: boolean;
+};
+
+function resolveMenuView(state: MenuPresentationState): MenuView {
+  if (state.resolutionWarningOpen) {
+    return 'resolution-warning';
+  }
+  if (state.gameDefeated && state.gameOverDisplayed) {
+    return 'game-over';
+  }
+  if (!state.gameStarted) {
+    return 'welcome';
+  }
+  if (state.menuPausedOpen) {
+    return 'paused';
+  }
+  return 'hidden';
+}
+
 export class MenuPresentation {
   private view: MenuView = 'welcome';
   private readonly viewListeners = new Set<ViewListener>();
@@ -62,17 +86,15 @@ export class MenuPresentation {
   }
 
   private resolveView(): void {
-    if (this.resolutionWarningOpen) {
-      this.setView('resolution-warning');
-    } else if (this.gameDefeated && this.gameOverDisplayed()) {
-      this.setView('game-over');
-    } else if (!this.gameStarted) {
-      this.setView('welcome');
-    } else if (this.menuPausedOpen) {
-      this.setView('paused');
-    } else {
-      this.setView('hidden');
-    }
+    this.setView(
+      resolveMenuView({
+        gameStarted: this.gameStarted,
+        menuPausedOpen: this.menuPausedOpen,
+        resolutionWarningOpen: this.resolutionWarningOpen,
+        gameDefeated: this.gameDefeated,
+        gameOverDisplayed: this.gameOverDisplayed(),
+      }),
+    );
   }
 
   private setView(view: MenuView): void {
