@@ -10,6 +10,7 @@ import { MenuDom } from '../../src/IO/Infrastructure/Dom/MenuDom';
 import { HitDom } from '../../src/Hit/Infrastructure/Dom/HitDom';
 import { EventBusInterface } from '../../src/IO/Domain/EventBusInterface';
 import { GameEvents } from '../../src/IO/Domain/GameEventsInterface';
+import { GameLifecycle } from '../../src/IO/Infrastructure/GameLifecycle';
 
 jest.mock('../../src/IO/Infrastructure/Dom/PlayerControlsDom');
 jest.mock('../../src/IO/Infrastructure/Dom/ScreenDom');
@@ -63,7 +64,12 @@ describe('Game', () => {
     expect(HitDom).toHaveBeenCalledWith(player, enemy);
     expect(ScreenDom).toHaveBeenCalledWith(player, enemy, hit);
     expect(MenuDom).toHaveBeenCalledWith(events);
-    expect(PlayerControlsDom).toHaveBeenCalledWith(screen, player, events);
+    expect(PlayerControlsDom).toHaveBeenCalledWith(
+      screen,
+      player,
+      events,
+      expect.any(GameLifecycle),
+    );
   });
 
   test('should call requestAnimationFrame on instantiation', () => {
@@ -81,15 +87,24 @@ describe('Game', () => {
     expect(started).toHaveBeenCalledTimes(1);
   });
 
-  test('does not start after the player is defeated', () => {
+  test('rejects a defeated-player start before the frame publishes defeat', () => {
     const events = eventBusFromGame();
     const started = jest.fn();
+    const defeated = jest.fn();
     events.on('game.started', started);
+    events.on('game.defeated', defeated);
     (PlayerDom.prototype.defeated as jest.Mock).mockReturnValue(true);
 
     events.emit('game.startRequested', undefined);
 
     expect(started).not.toHaveBeenCalled();
+    expect(defeated).not.toHaveBeenCalled();
+
+    const animate = (window.requestAnimationFrame as jest.Mock).mock
+      .calls[0][0] as (time: number) => void;
+    animate(16);
+
+    expect(defeated).toHaveBeenCalledTimes(1);
   });
 
   test('starts paused when a window blocker is already active', () => {

@@ -1,6 +1,7 @@
 import { PlayerDom } from '../../../Player/Infrastructure/Dom/PlayerDom';
 import { EventBusInterface } from '../../Domain/EventBusInterface';
 import { GameEvents } from '../../Domain/GameEventsInterface';
+import { GameLifecycle } from '../GameLifecycle';
 import { PlayerControlPolicy } from '../PlayerControlPolicy';
 import { Dom } from './Dom';
 import { ScreenDom } from './ScreenDom';
@@ -15,6 +16,7 @@ export class PlayerControlsDom {
     private readonly screen: ScreenDom,
     private readonly player: PlayerDom,
     private readonly events: EventBusInterface<GameEvents>,
+    private readonly lifecycle: GameLifecycle,
   ) {
     this.dom = new Dom();
     this.canvasWidth = this.screen.getCanvas().width;
@@ -22,6 +24,7 @@ export class PlayerControlsDom {
     this.policy = new PlayerControlPolicy(
       this.player,
       this.events,
+      this.lifecycle,
       this.canvasWidth,
       this.canvasHeight,
     );
