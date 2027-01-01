@@ -20,44 +20,28 @@ export class MenuPresentation {
     events.on('game.started', () => {
       this.gameStarted = true;
       this.menuPausedOpen = false;
-      this.setView('hidden');
+      this.resolveView('game-started');
     });
     events.on('game.paused', ({ blockers }) => {
       this.gamePaused = true;
-      if (blockers.some((blocker) => 'gameplay-hold' !== blocker)) {
-        this.menuPausedOpen = true;
-        if (!this.resolutionWarningOpen) {
-          this.setView('paused');
-        }
-      }
+      const blocksMenu = blockers.some(
+        (blocker) => 'gameplay-hold' !== blocker,
+      );
+      this.resolveView('game-paused', blocksMenu);
     });
     events.on('game.resumed', () => {
       this.gamePaused = false;
-      if (this.menuPausedOpen) {
-        this.menuPausedOpen = false;
-        if (!this.resolutionWarningOpen) {
-          this.setView('hidden');
-        }
-      }
+      this.resolveView('game-resumed');
     });
     events.on('window.availabilityChanged', ({ meetsMinimumResolution }) => {
       if (!meetsMinimumResolution) {
         this.resolutionWarningOpen = true;
-        this.setView('resolution-warning');
+        this.resolveView('resolution-lost');
         return;
       }
       if (this.resolutionWarningOpen) {
         this.resolutionWarningOpen = false;
-        if (this.gameDefeated && this.gameOverDisplayed()) {
-          this.setView('game-over');
-        } else if (!this.gameStarted) {
-          this.setView('welcome');
-        } else if (this.gamePaused) {
-          this.menuPausedOpen = true;
-          this.setView('paused');
-        } else {
-          this.setView('hidden');
-        }
+        this.resolveView('resolution-restored');
       }
     });
     events.on('game.defeated', () => {
@@ -77,7 +61,7 @@ export class MenuPresentation {
 
     this.delayTillGameOverMenu -= millisecondsSinceLastAnimateCall;
     if (0 >= this.delayTillGameOverMenu) {
-      this.setView('game-over');
+      this.resolveView('game-over-delay-elapsed');
     }
   }
 
@@ -87,6 +71,56 @@ export class MenuPresentation {
 
   public gameOverDisplayed(): boolean {
     return 0 >= this.delayTillGameOverMenu;
+  }
+
+  private resolveView(
+    reason:
+      | 'game-started'
+      | 'game-paused'
+      | 'game-resumed'
+      | 'resolution-lost'
+      | 'resolution-restored'
+      | 'game-over-delay-elapsed',
+    blocksMenu: boolean = false,
+  ): void {
+    switch (reason) {
+      case 'game-started':
+        this.setView('hidden');
+        return;
+      case 'game-paused':
+        if (blocksMenu) {
+          this.menuPausedOpen = true;
+          if (!this.resolutionWarningOpen) {
+            this.setView('paused');
+          }
+        }
+        return;
+      case 'game-resumed':
+        if (this.menuPausedOpen) {
+          this.menuPausedOpen = false;
+          if (!this.resolutionWarningOpen) {
+            this.setView('hidden');
+          }
+        }
+        return;
+      case 'resolution-lost':
+        this.setView('resolution-warning');
+        return;
+      case 'resolution-restored':
+        if (this.gameDefeated && this.gameOverDisplayed()) {
+          this.setView('game-over');
+        } else if (!this.gameStarted) {
+          this.setView('welcome');
+        } else if (this.gamePaused) {
+          this.menuPausedOpen = true;
+          this.setView('paused');
+        } else {
+          this.setView('hidden');
+        }
+        return;
+      case 'game-over-delay-elapsed':
+        this.setView('game-over');
+    }
   }
 
   private setView(view: MenuView): void {
