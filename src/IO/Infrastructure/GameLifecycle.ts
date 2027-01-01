@@ -1,4 +1,6 @@
+import { FrameProgression } from '../../FrameProgression';
 import { EventBusInterface } from '../Domain/EventBusInterface';
+import { TimeSourceInterface } from '../Domain/TimeSourceInterface';
 import { GameEvents, GamePauseBlocker } from '../Domain/GameEventsInterface';
 
 type GameLifecycleState = {
@@ -38,7 +40,11 @@ export class GameLifecycle {
   };
   private startEventInProgress: boolean = false;
 
-  constructor(private readonly events: EventBusInterface<GameEvents>) {
+  constructor(
+    private readonly events: EventBusInterface<GameEvents>,
+    private readonly frameProgression: FrameProgression,
+    private readonly timeSource: TimeSourceInterface,
+  ) {
     this.events.on('game.userPauseChanged', ({ paused }) => {
       this.updateLifecycle({ userPaused: paused });
     });
@@ -126,6 +132,7 @@ export class GameLifecycle {
     }
 
     if (shouldRun) {
+      this.frameProgression.resume(this.timeSource.now());
       this.events.emit('game.resumed', undefined);
     } else {
       this.events.emit('game.paused', { blockers });
