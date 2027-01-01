@@ -2,43 +2,55 @@ import { describe, expect, test } from '@jest/globals';
 import { FrameProgression } from '../../src/FrameProgression';
 
 describe('FrameProgression', () => {
-  test('measures the first frame from zero and follows running state', () => {
+  test('reports elapsed frame time separately from simulation advancement', () => {
     const progression = new FrameProgression();
 
     expect(progression.next(16, false)).toEqual({
-      frameTiming: { millisecondsSincePreviousFrame: 16, framesPerSecond: 63 },
-      shouldAdvance: false,
+      elapsedFrameTiming: {
+        millisecondsSincePreviousFrame: 16,
+        framesPerSecond: 63,
+      },
+      shouldAdvanceSimulation: false,
     });
     expect(progression.next(32, true)).toEqual({
-      frameTiming: { millisecondsSincePreviousFrame: 16, framesPerSecond: 63 },
-      shouldAdvance: true,
+      elapsedFrameTiming: {
+        millisecondsSincePreviousFrame: 16,
+        framesPerSecond: 63,
+      },
+      shouldAdvanceSimulation: true,
     });
   });
 
-  test('discards elapsed time and skips the first frame after resume', () => {
+  test('keeps elapsed time since resume but skips the first simulation frame', () => {
     const progression = new FrameProgression();
     progression.next(16, true);
 
-    progression.resume();
+    progression.resume(40);
 
-    expect(progression.next(60_000, true)).toEqual({
-      frameTiming: { millisecondsSincePreviousFrame: 0, framesPerSecond: 0 },
-      shouldAdvance: false,
+    expect(progression.next(48, true)).toEqual({
+      elapsedFrameTiming: {
+        millisecondsSincePreviousFrame: 8,
+        framesPerSecond: 125,
+      },
+      shouldAdvanceSimulation: false,
     });
-    expect(progression.next(60_016, true)).toEqual({
-      frameTiming: { millisecondsSincePreviousFrame: 16, framesPerSecond: 63 },
-      shouldAdvance: true,
+    expect(progression.next(64, true)).toEqual({
+      elapsedFrameTiming: {
+        millisecondsSincePreviousFrame: 16,
+        framesPerSecond: 63,
+      },
+      shouldAdvanceSimulation: true,
     });
   });
 
-  test('coalesces repeated resume notifications into one skipped frame', () => {
+  test('coalesces repeated resume notifications into one skipped simulation frame', () => {
     const progression = new FrameProgression();
     progression.next(16, true);
 
-    progression.resume();
-    progression.resume();
+    progression.resume(24);
+    progression.resume(24);
 
-    expect(progression.next(32, true).shouldAdvance).toBe(false);
-    expect(progression.next(48, true).shouldAdvance).toBe(true);
+    expect(progression.next(32, true).shouldAdvanceSimulation).toBe(false);
+    expect(progression.next(48, true).shouldAdvanceSimulation).toBe(true);
   });
 });

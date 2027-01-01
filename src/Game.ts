@@ -27,7 +27,7 @@ export default class Game {
     this.lifecycle = new GameLifecycle(this.events);
     this.events.on('game.startRequested', () => this.startGame());
     this.events.on('game.resumed', () => {
-      this.frameProgression.resume();
+      this.frameProgression.resume(performance.now());
     });
     this.player = new PlayerDom();
     this.enemy = new EnemyDom();
@@ -58,16 +58,16 @@ export default class Game {
       this.lifecycle.isRunning(),
     );
     this.screen.animate(
-      frame.shouldAdvance,
-      frame.frameTiming,
+      frame.shouldAdvanceSimulation,
+      frame.elapsedFrameTiming,
       this.dashboard.getRadarAnouncementDisplayTime(),
     );
     this.dashboard.animate(
-      frame.shouldAdvance,
-      frame.frameTiming.millisecondsSincePreviousFrame,
+      frame.shouldAdvanceSimulation,
+      frame.elapsedFrameTiming.millisecondsSincePreviousFrame,
     );
     this.updateDefeatedState();
-    this.menu.animate(frame.frameTiming.millisecondsSincePreviousFrame);
+    this.menu.animate(frame.elapsedFrameTiming.millisecondsSincePreviousFrame);
 
     if (false === this.menu.gameOverDisplayed()) {
       this.requestAnimation();

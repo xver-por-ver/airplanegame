@@ -155,6 +155,7 @@ describe('Game', () => {
       focused: false,
       meetsMinimumResolution: true,
     });
+    jest.spyOn(performance, 'now').mockReturnValue(59_984);
     events.emit('window.availabilityChanged', {
       focused: true,
       meetsMinimumResolution: true,
@@ -164,10 +165,10 @@ describe('Game', () => {
       .calls[1][0] as (time: number) => void;
     resumedFrame(60_000);
 
-    expect(DashboardDom.prototype.animate).toHaveBeenLastCalledWith(false, 0);
+    expect(DashboardDom.prototype.animate).toHaveBeenLastCalledWith(false, 16);
     expect(ScreenDom.prototype.animate).toHaveBeenLastCalledWith(
       false,
-      FrameTiming.between(60_000, 60_000),
+      FrameTiming.between(60_000, 59_984),
       200,
     );
 
