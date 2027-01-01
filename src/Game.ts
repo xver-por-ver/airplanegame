@@ -10,7 +10,7 @@ import { EventBusInterface } from './IO/Domain/EventBusInterface';
 import { GameEvents } from './IO/Domain/GameEventsInterface';
 import { GameLifecycle } from './IO/Infrastructure/GameLifecycle';
 import { WindowAvailabilityDom } from './IO/Infrastructure/Dom/WindowAvailabilityDom';
-import { FrameTiming } from './FrameTiming';
+import { FrameProgression } from './FrameProgression';
 
 export default class Game {
   private readonly player: PlayerDom;
@@ -20,15 +20,14 @@ export default class Game {
   private readonly menu: MenuDom;
   private readonly events: EventBusInterface<GameEvents>;
   private readonly lifecycle: GameLifecycle;
-  private lastAnimateCallTimestamp: number = 0;
-  private resetFrameTiming: boolean = false;
+  private readonly frameProgression: FrameProgression = new FrameProgression();
 
   constructor() {
     this.events = new EventBus<GameEvents>();
     this.lifecycle = new GameLifecycle(this.events);
     this.events.on('game.startRequested', () => this.startGame());
     this.events.on('game.resumed', () => {
-      this.resetFrameTiming = true;
+      this.frameProgression.resume();
     });
     this.player = new PlayerDom();
     this.enemy = new EnemyDom();
@@ -53,29 +52,22 @@ export default class Game {
   }
 
   private animate(timestamp: number): void {
-    const skipFrame = this.resetFrameTiming;
-    if (skipFrame) {
-      this.lastAnimateCallTimestamp = timestamp;
-      this.resetFrameTiming = false;
-    }
-    const frameTiming = FrameTiming.between(
-      timestamp,
-      this.lastAnimateCallTimestamp,
-    );
-    this.lastAnimateCallTimestamp = timestamp;
-
     this.updateDefeatedState();
+    const frame = this.frameProgression.next(
+      timestamp,
+      this.lifecycle.isRunning(),
+    );
     this.screen.animate(
-      this.lifecycle.isRunning() && false === skipFrame,
-      frameTiming,
+      frame.shouldAdvance,
+      frame.frameTiming,
       this.dashboard.getRadarAnouncementDisplayTime(),
     );
     this.dashboard.animate(
-      this.lifecycle.isRunning() && false === skipFrame,
-      frameTiming.millisecondsSincePreviousFrame,
+      frame.shouldAdvance,
+      frame.frameTiming.millisecondsSincePreviousFrame,
     );
     this.updateDefeatedState();
-    this.menu.animate(frameTiming.millisecondsSincePreviousFrame);
+    this.menu.animate(frame.frameTiming.millisecondsSincePreviousFrame);
 
     if (false === this.menu.gameOverDisplayed()) {
       this.requestAnimation();
