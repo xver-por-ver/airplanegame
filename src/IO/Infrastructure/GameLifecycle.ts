@@ -9,6 +9,7 @@ export class GameLifecycle {
   private meetsMinimumResolution: boolean = true;
   private gameplayHoldActive: boolean = false;
   private gameDefeated: boolean = false;
+  private startEventInProgress: boolean = false;
   private pauseBlockers: GamePauseBlocker[] = [];
 
   constructor(private readonly events: EventBusInterface<GameEvents>) {
@@ -36,13 +37,25 @@ export class GameLifecycle {
     }
 
     const blockers = this.getPauseBlockers();
-    const shouldRun = 0 === blockers.length;
     this.gameStarted = true;
-    this.gameRunning = shouldRun;
+    this.gameRunning = 0 === blockers.length;
     this.pauseBlockers = blockers;
-    this.events.emit('game.started', undefined);
-    if (!shouldRun) {
-      this.events.emit('game.paused', { blockers });
+    this.startEventInProgress = true;
+    try {
+      this.events.emit('game.started', undefined);
+    } finally {
+      this.startEventInProgress = false;
+    }
+
+    if (this.gameDefeated) {
+      return;
+    }
+
+    const currentBlockers = this.getPauseBlockers();
+    this.pauseBlockers = currentBlockers;
+    this.gameRunning = 0 === currentBlockers.length;
+    if (!this.gameRunning) {
+      this.events.emit('game.paused', { blockers: currentBlockers });
     }
   }
 
@@ -71,6 +84,11 @@ export class GameLifecycle {
       blockers.some((blocker, index) => blocker !== this.pauseBlockers[index]);
     this.pauseBlockers = blockers;
     const shouldRun = 0 === blockers.length;
+    if (this.startEventInProgress) {
+      this.gameRunning = shouldRun;
+      return;
+    }
+
     if (this.gameRunning === shouldRun) {
       if (!shouldRun && blockersChanged) {
         this.events.emit('game.paused', { blockers });

@@ -34,6 +34,53 @@ describe('GameLifecycle', () => {
     expect(runningWhenStarted).toEqual([true]);
   });
 
+  test('does not publish pause after defeat during the started event', () => {
+    const events = new EventBus<GameEvents>();
+    const lifecycle = new GameLifecycle(events);
+    const transitions: string[] = [];
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: false,
+    });
+    events.on('game.started', () => {
+      transitions.push('started');
+      lifecycle.markDefeated();
+    });
+    events.on('game.paused', () => transitions.push('paused'));
+    events.on('game.resumed', () => transitions.push('resumed'));
+    events.on('game.defeated', () => transitions.push('defeated'));
+
+    lifecycle.start();
+
+    expect(transitions).toEqual(['started', 'defeated']);
+  });
+
+  test('uses current blockers after started listeners change availability', () => {
+    const events = new EventBus<GameEvents>();
+    const lifecycle = new GameLifecycle(events);
+    const transitions: string[] = [];
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: false,
+    });
+    events.on('game.started', () => {
+      transitions.push('started');
+      events.emit('window.availabilityChanged', {
+        focused: true,
+        meetsMinimumResolution: true,
+      });
+    });
+    events.on('game.paused', ({ blockers }) =>
+      transitions.push(`paused:${blockers.join(',')}`),
+    );
+    events.on('game.resumed', () => transitions.push('resumed'));
+
+    lifecycle.start();
+
+    expect(transitions).toEqual(['started']);
+    expect(lifecycle.isRunning()).toBe(true);
+  });
+
   test('publishes defeat once and ignores later lifecycle changes', () => {
     const events = new EventBus<GameEvents>();
     const lifecycle = new GameLifecycle(events);
