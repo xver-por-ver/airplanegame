@@ -3,7 +3,6 @@ import { GameEvents, GamePauseBlocker } from '../Domain/GameEventsInterface';
 
 export class GameLifecycle {
   private gameStarted: boolean = false;
-  private gameRunning: boolean = false;
   private userPaused: boolean = false;
   private windowFocused: boolean = true;
   private meetsMinimumResolution: boolean = true;
@@ -38,7 +37,6 @@ export class GameLifecycle {
 
     const blockers = this.getPauseBlockers();
     this.gameStarted = true;
-    this.gameRunning = 0 === blockers.length;
     this.pauseBlockers = blockers;
     this.startEventInProgress = true;
     try {
@@ -53,14 +51,15 @@ export class GameLifecycle {
 
     const currentBlockers = this.getPauseBlockers();
     this.pauseBlockers = currentBlockers;
-    this.gameRunning = 0 === currentBlockers.length;
-    if (!this.gameRunning) {
+    if (0 < currentBlockers.length) {
       this.events.emit('game.paused', { blockers: currentBlockers });
     }
   }
 
   public isRunning(): boolean {
-    return this.gameRunning;
+    return (
+      this.gameStarted && !this.gameDefeated && 0 === this.pauseBlockers.length
+    );
   }
 
   public markDefeated(): void {
@@ -69,7 +68,6 @@ export class GameLifecycle {
     }
 
     this.gameDefeated = true;
-    this.gameRunning = false;
     this.events.emit('game.defeated', undefined);
   }
 
@@ -78,6 +76,7 @@ export class GameLifecycle {
       return;
     }
 
+    const wasRunning = 0 === this.pauseBlockers.length;
     const blockers = this.getPauseBlockers();
     const blockersChanged =
       blockers.length !== this.pauseBlockers.length ||
@@ -85,18 +84,16 @@ export class GameLifecycle {
     this.pauseBlockers = blockers;
     const shouldRun = 0 === blockers.length;
     if (this.startEventInProgress) {
-      this.gameRunning = shouldRun;
       return;
     }
 
-    if (this.gameRunning === shouldRun) {
+    if (wasRunning === shouldRun) {
       if (!shouldRun && blockersChanged) {
         this.events.emit('game.paused', { blockers });
       }
       return;
     }
 
-    this.gameRunning = shouldRun;
     if (shouldRun) {
       this.events.emit('game.resumed', undefined);
     } else {
