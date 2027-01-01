@@ -17,7 +17,9 @@ describe('MenuPresentation', () => {
       focused: true,
       meetsMinimumResolution: false,
     });
-    events.emit('game.paused', { blockers: ['user-pause', 'minimum-resolution'] });
+    events.emit('game.paused', {
+      blockers: ['user-pause', 'minimum-resolution'],
+    });
     expect(presentation.getView()).toBe('resolution-warning');
     events.emit('window.availabilityChanged', {
       focused: true,
@@ -56,6 +58,57 @@ describe('MenuPresentation', () => {
       meetsMinimumResolution: true,
     });
     expect(presentation.getView()).toBe('game-over');
+  });
+
+  test('keeps the resolution warning visible when the game-over delay expires', () => {
+    const events = new EventBus<GameEvents>();
+    const presentation = new MenuPresentation(events);
+    events.emit('game.started', undefined);
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: false,
+    });
+    events.emit('game.defeated', undefined);
+
+    presentation.animate(3000);
+
+    expect(presentation.gameOverDisplayed()).toBe(true);
+    expect(presentation.getView()).toBe('resolution-warning');
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: true,
+    });
+    expect(presentation.getView()).toBe('game-over');
+  });
+
+  test('restores welcome after resolution recovers before the game starts', () => {
+    const events = new EventBus<GameEvents>();
+    const presentation = new MenuPresentation(events);
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: false,
+    });
+
+    expect(presentation.getView()).toBe('resolution-warning');
+    events.emit('window.availabilityChanged', {
+      focused: true,
+      meetsMinimumResolution: true,
+    });
+
+    expect(presentation.getView()).toBe('welcome');
+  });
+
+  test('continues the game-over delay while the game is paused', () => {
+    const events = new EventBus<GameEvents>();
+    const presentation = new MenuPresentation(events);
+    events.emit('game.started', undefined);
+    events.emit('game.paused', { blockers: ['user-pause'] });
+    events.emit('game.defeated', undefined);
+
+    presentation.animate(3000);
+
+    expect(presentation.getView()).toBe('game-over');
+    expect(presentation.gameOverDisplayed()).toBe(true);
   });
 
   test('shows game over after the existing delay', () => {
