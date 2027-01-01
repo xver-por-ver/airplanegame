@@ -1,43 +1,67 @@
 import { EventBusInterface } from '../Domain/EventBusInterface';
 import { GameEvents, GamePauseBlocker } from '../Domain/GameEventsInterface';
 
+type GameLifecycleState = {
+  readonly gameStarted: boolean;
+  readonly userPaused: boolean;
+  readonly windowFocused: boolean;
+  readonly meetsMinimumResolution: boolean;
+  readonly gameplayHoldActive: boolean;
+  readonly gameDefeated: boolean;
+};
+
+function getPauseBlockers(state: GameLifecycleState): GamePauseBlocker[] {
+  const blockers: GamePauseBlocker[] = [];
+  if (state.userPaused) {
+    blockers.push('user-pause');
+  }
+  if (!state.windowFocused) {
+    blockers.push('window-blur');
+  }
+  if (!state.meetsMinimumResolution) {
+    blockers.push('minimum-resolution');
+  }
+  if (state.gameplayHoldActive) {
+    blockers.push('gameplay-hold');
+  }
+  return blockers;
+}
+
 export class GameLifecycle {
-  private gameStarted: boolean = false;
-  private userPaused: boolean = false;
-  private windowFocused: boolean = true;
-  private meetsMinimumResolution: boolean = true;
-  private gameplayHoldActive: boolean = false;
-  private gameDefeated: boolean = false;
+  private state: GameLifecycleState = {
+    gameStarted: false,
+    userPaused: false,
+    windowFocused: true,
+    meetsMinimumResolution: true,
+    gameplayHoldActive: false,
+    gameDefeated: false,
+  };
   private startEventInProgress: boolean = false;
-  private pauseBlockers: GamePauseBlocker[] = [];
 
   constructor(private readonly events: EventBusInterface<GameEvents>) {
     this.events.on('game.userPauseChanged', ({ paused }) => {
-      this.userPaused = paused;
-      this.updateLifecycle();
+      this.updateLifecycle({ userPaused: paused });
     });
     this.events.on(
       'window.availabilityChanged',
       ({ focused, meetsMinimumResolution }) => {
-        this.windowFocused = focused;
-        this.meetsMinimumResolution = meetsMinimumResolution;
-        this.updateLifecycle();
+        this.updateLifecycle({
+          windowFocused: focused,
+          meetsMinimumResolution,
+        });
       },
     );
     this.events.on('gameplay.holdChanged', ({ active }) => {
-      this.gameplayHoldActive = active;
-      this.updateLifecycle();
+      this.updateLifecycle({ gameplayHoldActive: active });
     });
   }
 
   public start(): void {
-    if (this.gameStarted || this.gameDefeated) {
+    if (this.state.gameStarted || this.state.gameDefeated) {
       return;
     }
 
-    const blockers = this.getPauseBlockers();
-    this.gameStarted = true;
-    this.pauseBlockers = blockers;
+    this.state = { ...this.state, gameStarted: true };
     this.startEventInProgress = true;
     try {
       this.events.emit('game.started', undefined);
@@ -45,43 +69,50 @@ export class GameLifecycle {
       this.startEventInProgress = false;
     }
 
-    if (this.gameDefeated) {
+    if (this.state.gameDefeated) {
       return;
     }
 
-    const currentBlockers = this.getPauseBlockers();
-    this.pauseBlockers = currentBlockers;
-    if (0 < currentBlockers.length) {
-      this.events.emit('game.paused', { blockers: currentBlockers });
+    const blockers = getPauseBlockers(this.state);
+    if (0 < blockers.length) {
+      this.events.emit('game.paused', { blockers });
     }
   }
 
   public isRunning(): boolean {
     return (
-      this.gameStarted && !this.gameDefeated && 0 === this.pauseBlockers.length
+      this.state.gameStarted &&
+      !this.state.gameDefeated &&
+      0 === getPauseBlockers(this.state).length
     );
   }
 
   public markDefeated(): void {
-    if (this.gameDefeated) {
+    if (this.state.gameDefeated) {
       return;
     }
 
-    this.gameDefeated = true;
+    this.state = { ...this.state, gameDefeated: true };
     this.events.emit('game.defeated', undefined);
   }
 
-  private updateLifecycle(): void {
-    if (!this.gameStarted || this.gameDefeated) {
+  private updateLifecycle(changes: Partial<GameLifecycleState>): void {
+    const previousState = this.state;
+    const previousBlockers = getPauseBlockers(previousState);
+    const wasRunning =
+      previousState.gameStarted &&
+      !previousState.gameDefeated &&
+      0 === previousBlockers.length;
+    this.state = { ...previousState, ...changes };
+
+    if (!this.state.gameStarted || this.state.gameDefeated) {
       return;
     }
 
-    const wasRunning = 0 === this.pauseBlockers.length;
-    const blockers = this.getPauseBlockers();
+    const blockers = getPauseBlockers(this.state);
     const blockersChanged =
-      blockers.length !== this.pauseBlockers.length ||
-      blockers.some((blocker, index) => blocker !== this.pauseBlockers[index]);
-    this.pauseBlockers = blockers;
+      blockers.length !== previousBlockers.length ||
+      blockers.some((blocker, index) => blocker !== previousBlockers[index]);
     const shouldRun = 0 === blockers.length;
     if (this.startEventInProgress) {
       return;
@@ -99,22 +130,5 @@ export class GameLifecycle {
     } else {
       this.events.emit('game.paused', { blockers });
     }
-  }
-
-  private getPauseBlockers(): GamePauseBlocker[] {
-    const blockers: GamePauseBlocker[] = [];
-    if (this.userPaused) {
-      blockers.push('user-pause');
-    }
-    if (!this.windowFocused) {
-      blockers.push('window-blur');
-    }
-    if (!this.meetsMinimumResolution) {
-      blockers.push('minimum-resolution');
-    }
-    if (this.gameplayHoldActive) {
-      blockers.push('gameplay-hold');
-    }
-    return blockers;
   }
 }
