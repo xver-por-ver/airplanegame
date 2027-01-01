@@ -56,10 +56,10 @@ describe('PlayerControlPolicy', () => {
     events.on('game.started', () => policy.fire());
 
     lifecycle.start();
-    expect(player.fire).not.toHaveBeenCalled();
+    expect(player.fire).toHaveBeenCalledTimes(1);
 
     policy.fire();
-    expect(player.fire).toHaveBeenCalledTimes(1);
+    expect(player.fire).toHaveBeenCalledTimes(2);
   });
 
   test('publishes only changed pause intent and toggles from local user state', () => {

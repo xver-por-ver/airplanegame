@@ -35,9 +35,15 @@ export class GameLifecycle {
       return;
     }
 
+    const blockers = this.getPauseBlockers();
+    const shouldRun = 0 === blockers.length;
     this.gameStarted = true;
+    this.gameRunning = shouldRun;
+    this.pauseBlockers = blockers;
     this.events.emit('game.started', undefined);
-    this.updateLifecycle(true);
+    if (!shouldRun) {
+      this.events.emit('game.paused', { blockers });
+    }
   }
 
   public isRunning(): boolean {
@@ -54,7 +60,7 @@ export class GameLifecycle {
     this.events.emit('game.defeated', undefined);
   }
 
-  private updateLifecycle(starting: boolean = false): void {
+  private updateLifecycle(): void {
     if (!this.gameStarted || this.gameDefeated) {
       return;
     }
@@ -65,14 +71,6 @@ export class GameLifecycle {
       blockers.some((blocker, index) => blocker !== this.pauseBlockers[index]);
     this.pauseBlockers = blockers;
     const shouldRun = 0 === blockers.length;
-    if (starting) {
-      this.gameRunning = shouldRun;
-      if (!shouldRun) {
-        this.events.emit('game.paused', { blockers });
-      }
-      return;
-    }
-
     if (this.gameRunning === shouldRun) {
       if (!shouldRun && blockersChanged) {
         this.events.emit('game.paused', { blockers });

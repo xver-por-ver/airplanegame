@@ -21,6 +21,19 @@ describe('GameLifecycle', () => {
     expect(transitions).toEqual(['started', 'paused', 'resumed']);
   });
 
+  test('is running when the started event is published without blockers', () => {
+    const events = new EventBus<GameEvents>();
+    const lifecycle = new GameLifecycle(events);
+    const runningWhenStarted: boolean[] = [];
+    events.on('game.started', () =>
+      runningWhenStarted.push(lifecycle.isRunning()),
+    );
+
+    lifecycle.start();
+
+    expect(runningWhenStarted).toEqual([true]);
+  });
+
   test('publishes defeat once and ignores later lifecycle changes', () => {
     const events = new EventBus<GameEvents>();
     const lifecycle = new GameLifecycle(events);
